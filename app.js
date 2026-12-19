@@ -94,22 +94,10 @@
   }
 
   const empty = () => ({ v: 1, stocks: [], products: [], history: [] });
-  let db = empty();
+  let db = loadLocal();
 
   // ---------- Stockage ----------
-  // Deux modes : « local » (appli installée depuis un site : tout reste sur le téléphone)
-  // et « cloud » (ouverte dans Claude : synchronisée sur ton compte, photos en ligne).
-  const store = {
-    mode: 'local',
-    ready: false,      // des données ont été chargées
-    confirmed: false,  // le serveur a confirmé (on peut afficher « vide » sans se tromper)
-    slow: false,
-    cloud: null,       // { db, assets, base }
-    synced: { products: {}, stocks: {}, history: '[]' },
-    chains: {},
-    waitingRender: false
-  };
-
+  // Tout est enregistré sur le téléphone (localStorage).
   function loadLocal() {
     try {
       const raw = localStorage.getItem(KEY);
@@ -120,122 +108,16 @@
           return d;
         }
       }
-    } catch (e) { /* données illisibles ou stockage indisponible */ }
+    } catch (e) { /* données illisibles : on repart de zéro */ }
     return empty();
   }
 
-  function cloudWrite(path, op) {
-    const prev = store.chains[path] || Promise.resolve();
-    store.chains[path] = prev.then(op).catch((e) => {
-      if (e && e.code === 'quota_exceeded') toast('Mémoire pleine : supprime quelques produits ou photos');
-      else if (e && e.code === 'unavailable') toast('Connexion instable, réessaie dans un instant');
-      else console.warn('Écriture impossible', e);
-    });
-  }
-
-  function syncCloud() {
-    const { db: cdb, base } = store.cloud;
-    const pairs = [['products', db.products], ['stocks', db.stocks]];
-    for (const [coll, list] of pairs) {
-      const known = store.synced[coll];
-      const seen = {};
-      for (const item of list) {
-        const json = JSON.stringify(item);
-        seen[item.id] = json;
-        if (known[item.id] !== json) {
-          const { id, ...body } = item;
-          cloudWrite(`${base}/${coll}/${id}`, () => cdb.collection(`${base}/${coll}`).doc(id).set(JSON.parse(JSON.stringify(body))));
-        }
-      }
-      for (const id of Object.keys(known)) {
-        if (!(id in seen)) cloudWrite(`${base}/${coll}/${id}`, () => cdb.collection(`${base}/${coll}`).doc(id).delete());
-      }
-      store.synced[coll] = seen;
-    }
-    const h = JSON.stringify(db.history.slice(0, 200));
-    if (h !== store.synced.history) {
-      store.synced.history = h;
-      const items = JSON.parse(h);
-      cloudWrite(`${base}/meta/history`, () => cdb.collection(`${base}/meta`).doc('history').set({ items }));
-    }
-  }
-
   function save() {
-    if (store.mode === 'cloud') { syncCloud(); return; }
     try {
       localStorage.setItem(KEY, JSON.stringify(db));
     } catch (e) {
       toast('Mémoire pleine : retire quelques photos');
     }
-  }
-
-  async function savePhoto(dataUrl) {
-    if (store.mode !== 'cloud' || !store.cloud.assets) return dataUrl;
-    const bin = atob(dataUrl.split(',')[1]);
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const res = await store.cloud.assets.upload(new Blob([bytes], { type: 'image/jpeg' }));
-    return res.url || ('/_blob/' + res.id);
-  }
-
-  function withTimeout(p, ms) {
-    return Promise.race([p, new Promise((r) => setTimeout(() => r(null), ms))]);
-  }
-
-  async function startCloud() {
-    const [cdb, user, assets] = await withTimeout(Promise.all([
-      window.claude.use('db'), window.claude.use('user'), window.claude.use('assets')
-    ]), 20000) || [];
-    const uidv = user ? await user.id() : null;
-    if (!cdb || !uidv) return false;
-
-    store.mode = 'cloud';
-    store.cloud = { db: cdb, assets, base: `data/users/${uidv}/lists` };
-    const base = store.cloud.base;
-    const got = { products: false, stocks: false };
-    const ok = { products: false, stocks: false };
-
-    const onList = (coll) => (snap) => {
-      const list = snap.docs.map((d) => ({ ...d.data(), id: d.id }));
-      db[coll] = list;
-      const m = {};
-      for (const it of list) m[it.id] = JSON.stringify(it);
-      store.synced[coll] = m;
-      got[coll] = true;
-      if (!snap.metadata.fromCache) ok[coll] = true;
-      store.ready = got.products && got.stocks;
-      store.confirmed = ok.products && ok.stocks;
-      refresh();
-    };
-    const onErr = () => { toast('Connexion perdue : rouvre l\'appli'); store.ready = true; store.confirmed = true; refresh(); };
-
-    cdb.collection(`${base}/products`).onSnapshot(onList('products'), onErr);
-    cdb.collection(`${base}/stocks`).onSnapshot(onList('stocks'), onErr);
-    cdb.collection(`${base}/meta`).doc('history').onSnapshot((snap) => {
-      const items = (snap.exists && Array.isArray(snap.data().items)) ? snap.data().items : [];
-      db.history = items.map((x) => ({ ...x }));
-      store.synced.history = JSON.stringify(db.history);
-      refresh();
-    }, () => {});
-    return true;
-  }
-
-  // Évite d'effacer ce que tu tapes dans un formulaire quand une mise à jour arrive.
-  function refresh() {
-    if (ui.sheets.some((s) => s.type === 'form')) { store.waitingRender = true; return; }
-    render();
-  }
-
-  async function startStore() {
-    if (window.claude && typeof window.claude.use === 'function') {
-      setTimeout(() => { if (!store.ready) { store.slow = true; render(); } }, 10000);
-      try { if (await startCloud()) return; } catch (e) { console.warn(e); }
-    }
-    store.mode = 'local';
-    db = loadLocal();
-    store.ready = true;
-    store.confirmed = true;
-    render();
   }
 
   function loadExamples() {
@@ -348,7 +230,7 @@
     if (!items.length) { toast('Rien à commander pour le moment'); return; }
     const lines = items.map((p) => `• ${p.name}${p.where ? ' — ' + p.where : ''}${p.link ? ' (' + p.link + ')' : ''}`);
     const text = `À commander :\n${lines.join('\n')}`;
-    if (store.mode !== 'cloud' && navigator.share) {
+    if (navigator.share) {
       try { await navigator.share({ text }); return; } catch (e) { if (e && e.name === 'AbortError') return; }
     }
     try {
@@ -388,8 +270,7 @@
     const f = e.target.files && e.target.files[0];
     if (!f || !photoTarget) return;
     try {
-      if (store.mode === 'cloud') toast('Envoi de la photo…');
-      const data = await savePhoto(await resizeImage(f));
+      const data = await resizeImage(f);
       if (photoTarget.productId) {
         const p = product(photoTarget.productId);
         if (p) { p.photo = data; save(); }
@@ -418,11 +299,6 @@
       const d = JSON.parse(await f.text());
       if (!d || !Array.isArray(d.products) || !Array.isArray(d.stocks)) throw new Error('format');
       d.history = d.history || [];
-      for (const p of d.products) {
-        if (typeof p.photo === 'string' && p.photo.startsWith('data:')) {
-          try { p.photo = await savePhoto(p.photo); } catch (err) { p.photo = ''; }
-        }
-      }
       db.stocks = d.stocks;
       db.products = d.products;
       db.history = d.history;
@@ -454,14 +330,6 @@
         <button class="info-row" data-action="examples"><span class="k" style="color:var(--ink);font-weight:600">Commencer avec des exemples</span><span class="v">Horace, rasage…</span></button>
         <button class="info-row" data-action="new-stock"><span class="k" style="color:var(--ink);font-weight:600">Partir de zéro</span><span class="v">Créer un stock</span></button>
       </div>
-      ${store.mode === 'cloud' ? '<p class="subtitle" style="padding:18px 22px;line-height:1.45">Tes données sont enregistrées sur ton compte Claude : tu les retrouves sur tous tes appareils.</p>' : ''}
-    </section>`;
-  }
-
-  function viewLoading() {
-    return `<section class="screen" style="display:flex;align-items:center;justify-content:center;flex-direction:column;gap:10px;text-align:center;padding-left:30px;padding-right:30px">
-      <span style="font-size:18px;font-weight:600">Chargement…</span>
-      ${store.slow ? '<span class="subtitle">La connexion est lente. Vérifie ton réseau, tes données vont arriver.</span>' : ''}
     </section>`;
   }
 
@@ -615,11 +483,11 @@
       <div class="menu">
         <button class="info-row" data-action="horace"><span class="k" style="color:var(--ink);font-weight:500">Ajouter mes produits Horace</span><span class="v">Cheveux, visage</span></button>
         <button class="info-row" data-action="stocks"><span class="k" style="color:var(--ink);font-weight:500">Gérer mes stocks</span><span class="v">${db.stocks.length}</span></button>
-        ${store.mode === 'cloud' ? '' : `<button class="info-row" data-action="export"><span class="k" style="color:var(--ink);font-weight:500">Sauvegarder mes données</span><span class="v">Fichier</span></button>
-        <button class="info-row" data-action="import"><span class="k" style="color:var(--ink);font-weight:500">Restaurer une sauvegarde</span><span class="v">Fichier</span></button>`}
+        <button class="info-row" data-action="export"><span class="k" style="color:var(--ink);font-weight:500">Sauvegarder mes données</span><span class="v">Fichier</span></button>
+        <button class="info-row" data-action="import"><span class="k" style="color:var(--ink);font-weight:500">Restaurer une sauvegarde</span><span class="v">Fichier</span></button>
         <button class="info-row danger" data-action="reset"><span class="k">Tout effacer</span></button>
       </div>
-      <p class="subtitle" style="padding:18px 22px;line-height:1.45">${store.mode === 'cloud' ? 'Tes données sont enregistrées sur ton compte Claude et se synchronisent sur tes appareils.' : 'Tes données restent sur ce téléphone. Pense à faire une sauvegarde de temps en temps.'}</p>
+      <p class="subtitle" style="padding:18px 22px;line-height:1.45">Tes données restent sur ce téléphone. Pense à faire une sauvegarde de temps en temps.</p>
     </section>`;
   }
 
@@ -651,8 +519,6 @@
   // ---------- Rendu ----------
   function render() {
     const app = $('#app');
-    store.waitingRender = false;
-    if (!store.ready || (!store.confirmed && !db.products.length && !db.stocks.length)) { app.innerHTML = viewLoading(); return; }
     if (!db.products.length && !db.stocks.length && !ui.sheets.length) { app.innerHTML = viewWelcome(); return; }
     app.innerHTML = ui.view === 'stock' ? viewStock() : viewCommande();
     const root = $('#sheet-root');
@@ -811,11 +677,10 @@
 
   document.addEventListener('submit', (e) => { e.preventDefault(); });
 
+  save();
   render();
-  startStore();
 
-  const inClaude = !!(window.claude && window.claude.use);
-  if (!inClaude && 'serviceWorker' in navigator && location.protocol === 'https:') {
+  if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 })();
