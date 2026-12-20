@@ -61,6 +61,34 @@
     return changed;
   }
 
+  // Autres produits avec leur photo (dossier images/produits). [nom, stock, catégorie, image, mots qui le reconnaissent]
+  const PIMG = (f) => `images/produits/${f}.png?v=1`;
+  const EXTRAS = [
+    ['Dentifrice Colgate Total Blancheur', 'Salle de bain', 'Dents', 'colgate-total-blancheur', /^dentifrice$|colgate/],
+    ['Gel douche Ushuaïa lait de coco', 'Salle de bain', 'Douche', 'ushuaia-lait-de-coco', /^gel douche$|ushua/]
+  ];
+
+  // Ajoute (une seule fois) les produits ci-dessus : remplace le « Dentifrice » ou « Gel douche » générique
+  // s'il existe, sinon l'ajoute au stock « Salle de bain ».
+  function addExtras(d) {
+    d.extras = d.extras || [];
+    let changed = false;
+    for (const [name, stockName, cat, img, re] of EXTRAS) {
+      const p0 = d.products.find((p) => p.name === name);
+      if (p0 && p0.photo !== PIMG(img) && (!p0.photo || p0.photo.startsWith('images/produits/'))) { p0.photo = PIMG(img); changed = true; }
+      if (d.extras.includes(img) || !d.stocks.length) continue;
+      d.extras.push(img); changed = true;
+      if (p0) continue;
+      const old = d.products.find((p) => re.test(p.name.trim().toLowerCase()) && (!p.photo || p.photo.startsWith('images/produits/')));
+      if (old) { old.name = name; old.photo = PIMG(img); if (!old.cat) old.cat = cat; continue; }
+      let st = d.stocks.find((s) => s.name.trim().toLowerCase() === stockName.toLowerCase());
+      if (!st) { st = { id: uid(), name: stockName }; d.stocks.push(st); }
+      d.products.push({ id: uid(), name, cat, stockId: st.id, level: 3, inList: false, where: '', link: '', price: '',
+        barcode: '', photo: PIMG(img), createdAt: Date.now(), boughtAt: 0 });
+    }
+    return changed;
+  }
+
   function horaceProducts(stockId) {
     return HORACE.map(([name, cat, img, slug]) => ({
       id: uid(), name, cat, stockId, level: 3, inList: false, where: 'Horace', link: HPAGE(slug), price: '',
@@ -100,6 +128,7 @@
         ...horaceProducts(s.horace),
         p('Lames de rasoir', s.rasage, 0, ''),
         p('Dentifrice', s.sdb, 1, ''),
+        p('Gel douche', s.sdb, 2, ''),
         p('Têtes de brosse à dents', s.sdb, 3, '')
       ],
       history: []
@@ -108,7 +137,7 @@
 
   const empty = () => ({ v: 1, stocks: [], products: [], history: [] });
   let db = loadLocal();
-  if (fixHoracePhotos(db)) save();
+  if (fixHoracePhotos(db) | addExtras(db)) save();
 
   // ---------- Stockage ----------
   // Tout est enregistré sur le téléphone (localStorage).
@@ -138,6 +167,7 @@
     const d = seed();
     db.stocks = db.stocks.concat(d.stocks);
     db.products = db.products.concat(d.products);
+    addExtras(db);
     save();
     render();
   }
