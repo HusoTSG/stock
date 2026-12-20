@@ -32,21 +32,33 @@
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   // Catalogue Horace : photos officielles (fond blanc) et lien vers la page du produit.
-  const HIMG = (f) => `https://horace.com/cdn-cgi/image/fit=contain,width=360,format=auto,dpr=2/media/catalog/product/${f}`;
+  // Photos rangées dans le dossier images/horace de l'appli (fond blanc, marchent hors ligne).
+  const HIMG = (f) => `images/horace/${f}.png`;
   const HPAGE = (slug) => `https://horace.com/fr/product/${slug}`;
   const HORACE = [
-    ['Shampoing cheveux normaux à gras', 'Cheveux', 's/h/shp_cheveux_gras_600x800.png', 'shampoing-cheveux-normaux-a-gras'],
-    ['Après-shampoing cheveux normaux à gras', 'Cheveux', 'a/p/ap_shp_gras_600x800.png', 'apres-shampoing-cheveux-normaux-a-gras'],
-    ['Nettoyant visage purifiant', 'Visage', 'n/e/nettoyant_visage_600x800.png', 'nettoyant-purifiant-visage'],
-    ['Lotion tonique', 'Visage', 'l/o/lotion_tonique_600x800.png', 'lotion-tonique'],
-    ['Sérum acide salicylique', 'Visage', 's/e/se_rum_acide_salicylique_niacinamide_600x800.png', 'serum-acide-salicylique-niacinamide'],
-    ['Sérum bonne mine (vitamine C)', 'Visage', 's/e/se_rum_vitamine_c_acide_glycolique_600x800.png', 'serum-vitamine-acide-glycolique'],
-    ['Crème contour des yeux', 'Visage', '1/_/1_600x800_nm_cdy.jpg', 'hydratant-contour-des-yeux'],
-    ['Crème hydratante SPF 30', 'Visage', 'h/y/hydratant_visage_matifiant_spf30_600x800.png', 'hydratant-visage-matifiant-spf'],
-    ['Crème hydratante matifiante', 'Visage', 'h/y/hydratant_visage_matifiant_600x800.png', 'hydratant-visage-matifiant'],
-    ['Masque purifiant visage', 'Visage', 'm/a/masque_purifiant_visage_600x800.png', 'masque-visage-purifiant'],
-    ['Gommage visage doux', 'Visage', 'g/o/gommage_visage_doux_600x800.png', 'exfoliant-visage']
+    ['Shampoing cheveux normaux à gras', 'Cheveux', 'shampoing-normaux-gras', 'shampoing-cheveux-normaux-a-gras'],
+    ['Après-shampoing cheveux normaux à gras', 'Cheveux', 'apres-shampoing-normaux-gras', 'apres-shampoing-cheveux-normaux-a-gras'],
+    ['Nettoyant visage purifiant', 'Visage', 'nettoyant-visage', 'nettoyant-purifiant-visage'],
+    ['Lotion tonique', 'Visage', 'lotion-tonique', 'lotion-tonique'],
+    ['Sérum acide salicylique', 'Visage', 'serum-acide-salicylique', 'serum-acide-salicylique-niacinamide'],
+    ['Sérum bonne mine (vitamine C)', 'Visage', 'serum-vitamine-c', 'serum-vitamine-acide-glycolique'],
+    ['Crème contour des yeux', 'Visage', 'contour-yeux', 'hydratant-contour-des-yeux'],
+    ['Crème hydratante SPF 30', 'Visage', 'hydratant-spf30', 'hydratant-visage-matifiant-spf'],
+    ['Crème hydratante matifiante', 'Visage', 'hydratant-matifiant', 'hydratant-visage-matifiant'],
+    ['Masque purifiant visage', 'Visage', 'masque-purifiant', 'masque-visage-purifiant'],
+    ['Gommage visage doux', 'Visage', 'gommage-doux', 'exfoliant-visage']
   ];
+
+  // Les produits Horace déjà ajoutés pointaient vers le site Horace : on les passe sur les photos de l'appli.
+  function fixHoracePhotos(d) {
+    let changed = false;
+    for (const p of d.products) {
+      if (typeof p.photo !== 'string' || !p.photo.startsWith('https://horace.com')) continue;
+      const h = HORACE.find(([name]) => name === p.name);
+      if (h) { p.photo = HIMG(h[2]); changed = true; }
+    }
+    return changed;
+  }
 
   function horaceProducts(stockId) {
     return HORACE.map(([name, cat, img, slug]) => ({
@@ -95,6 +107,7 @@
 
   const empty = () => ({ v: 1, stocks: [], products: [], history: [] });
   let db = loadLocal();
+  fixHoracePhotos(db);
 
   // ---------- Stockage ----------
   // Tout est enregistré sur le téléphone (localStorage).
@@ -157,7 +170,7 @@
   }
   function avatar(p, big) {
     if (p.photo) {
-      const remote = /^https?:/.test(p.photo);
+      const remote = !p.photo.startsWith('data:');
       return `<div class="avatar${remote ? ' pack' : ''}" style="color:${inkFor(p)}">${remote ? iconFor(p.name) : ''}<img src="${esc(p.photo)}" alt="" onerror="this.remove()"></div>`;
     }
     return `<div class="avatar" style="color:${inkFor(p)}">${iconFor(p.name)}</div>`;
