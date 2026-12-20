@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Propositions de design – Stock</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1C1C1E; --muted:#6B6B6B; --warn:#C2410C; --ok:#2F6B4A; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Urbanist, -apple-system, system-ui, sans-serif; color:var(--ink); background:#EDEDEA; -webkit-font-smoothing:antialiased; }
+  header.page { max-width:1200px; margin:0 auto; padding:36px 22px 8px; }
+  header.page h1 { font-size:34px; margin:0 0 8px; letter-spacing:-.5px; }
+  header.page p { margin:0; color:var(--muted); font-size:17px; line-height:1.45; max-width:640px; }
+  .wrap { max-width:1200px; margin:0 auto; padding:10px 22px 60px; }
+  .prop { margin-top:34px; }
+  .prop h2 { font-size:24px; margin:0 0 4px; letter-spacing:-.3px; }
+  .prop h2 span { display:inline-block; background:var(--ink); color:#fff; border-radius:999px; font-size:14px; padding:3px 10px; margin-right:8px; vertical-align:3px; }
+  .prop > p { margin:0 0 16px; color:var(--muted); font-size:16px; line-height:1.45; max-width:640px; }
+  .phones { display:flex; gap:22px; overflow-x:auto; padding:4px 2px 18px; scroll-snap-type:x mandatory; }
+  .phones > .col { flex:0 0 300px; scroll-snap-align:start; }
+  .phone { width:300px; height:640px; border-radius:44px; background:#fff; border:9px solid #111; overflow:hidden; position:relative; scroll-snap-align:start; box-shadow:0 18px 40px rgba(0,0,0,.14); }
+  .phone .scr { position:absolute; inset:0; overflow:hidden; padding:40px 0 0; }
+  .phone .notch { position:absolute; top:8px; left:50%; transform:translateX(-50%); width:92px; height:26px; border-radius:20px; background:#111; z-index:5; }
+  .cap { font-size:13px; color:var(--muted); text-align:center; margin-top:8px; }
+  .col { display:flex; flex-direction:column; }
+  img.ph { width:100%; height:100%; object-fit:contain; mix-blend-mode:multiply; }
+  .fab { position:absolute; bottom:22px; left:50%; transform:translateX(-50%); width:58px; height:58px; border-radius:50%; background:#1C1C1E; color:#fff; font-size:30px; display:flex; align-items:center; justify-content:center; box-shadow:0 8px 20px rgba(0,0,0,.25); }
+  .ib { width:36px; height:36px; border-radius:50%; background:#F2F2F2; display:inline-flex; align-items:center; justify-content:center; }
+  .ib svg { width:16px; height:16px; }
+  .fade { position:absolute; left:0; right:0; bottom:0; height:110px; background:linear-gradient(transparent, #fff 70%); }
+
+  /* 1. Épuré */
+  .p1 .top { display:flex; justify-content:space-between; padding:0 16px; }
+  .p1 h3 { font-size:26px; margin:14px 16px 10px; letter-spacing:-.4px; }
+  .p1 .banner { margin:0 14px 12px; background:#FFF4ED; border-radius:20px; padding:12px 14px; display:flex; align-items:center; gap:10px; }
+  .p1 .banner b { font-size:15px; } .p1 .banner small { display:block; color:var(--muted); font-size:12px; }
+  .p1 .banner .go { margin-left:auto; background:var(--warn); color:#fff; border-radius:999px; font-size:12px; font-weight:600; padding:6px 10px; }
+  .chips { display:flex; gap:6px; padding:0 14px 12px; overflow:hidden; }
+  .chips span { background:#F2F2F2; border-radius:999px; padding:7px 13px; font-size:13px; font-weight:500; white-space:nowrap; }
+  .chips span.on { background:#1C1C1E; color:#fff; }
+  .p1 .row { margin:0 12px 8px; background:#F5F5F5; border-radius:22px; padding:8px; display:flex; align-items:center; gap:10px; }
+  .p1 .av { width:48px; height:48px; border-radius:50%; background:#fff; padding:5px; flex-shrink:0; }
+  .p1 .nm { font-size:14px; font-weight:500; line-height:1.2; } .p1 .sub { font-size:12px; color:var(--muted); }
+  .p1 .bar { height:4px; border-radius:4px; background:#E4E4E4; margin-top:6px; width:110px; overflow:hidden; } .p1 .bar i { display:block; height:100%; background:#1C1C1E; }
+  .p1 .bar.low i { background:var(--warn); }
+  .p1 .val { margin-left:auto; width:48px; height:48px; border-radius:50%; background:#fff; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; flex-shrink:0; }
+  .p1 .val.low { color:var(--warn); }
+
+  /* 2. Grille */
+  .p2 .scr { background:#fff; }
+  .p2 .top { display:flex; justify-content:space-between; align-items:center; padding:0 16px; }
+  .p2 h3 { font-size:26px; margin:12px 16px 4px; letter-spacing:-.4px; }
+  .p2 .count { margin:0 16px 12px; color:var(--muted); font-size:13px; }
+  .p2 .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px; padding:0 12px; }
+  .p2 .card { background:#F5F5F5; border-radius:22px; padding:10px; position:relative; }
+  .p2 .card .img { background:#fff; border-radius:16px; height:104px; padding:10px; }
+  .p2 .card .nm { font-size:13px; font-weight:600; line-height:1.2; margin-top:8px; height:31px; overflow:hidden; }
+  .seg { display:flex; gap:3px; margin-top:7px; } .seg i { flex:1; height:4px; border-radius:3px; background:#DDD; } .seg i.f { background:#1C1C1E; } .seg.low i.f { background:var(--warn); }
+  .p2 .tag { position:absolute; top:16px; left:16px; background:var(--warn); color:#fff; border-radius:999px; font-size:10px; font-weight:700; padding:3px 7px; }
+
+  /* 3. Liste groupée iOS */
+  .p3 .scr { background:#F2F2F7; }
+  .p3 .top { display:flex; justify-content:flex-end; gap:8px; padding:0 16px; }
+  .p3 .top .ib { background:#fff; }
+  .p3 h3 { font-size:30px; font-weight:700; margin:6px 16px 10px; letter-spacing:-.5px; }
+  .p3 .search { margin:0 14px 14px; background:#E3E3E8; border-radius:12px; padding:8px 12px; color:#8E8E93; font-size:14px; }
+  .p3 .sec { margin:0 14px 4px; font-size:12px; font-weight:600; color:#8E8E93; text-transform:uppercase; letter-spacing:.4px; display:flex; justify-content:space-between; }
+  .p3 .group { margin:0 14px 16px; background:#fff; border-radius:16px; overflow:hidden; }
+  .p3 .it { display:flex; align-items:center; gap:10px; padding:8px 12px; position:relative; }
+  .p3 .it + .it::before { content:''; position:absolute; top:0; left:58px; right:0; height:1px; background:#EAEAEA; }
+  .p3 .av { width:36px; height:36px; flex-shrink:0; }
+  .p3 .nm { font-size:14px; font-weight:500; line-height:1.2; }
+  .p3 .sub { font-size:12px; color:#8E8E93; }
+  .ring { margin-left:auto; width:34px; height:34px; flex-shrink:0; }
+  .p3 .warn { color:var(--warn); font-weight:700; margin-left:auto; font-size:15px; }
+
+  /* 4. Sombre */
+  .p4 { border-color:#000 !important; }
+  .p4 .scr { background:#000; color:#fff; }
+  .p4 .top { display:flex; justify-content:space-between; padding:0 16px; }
+  .p4 .ib { background:#1C1C1E; color:#fff; }
+  .p4 h3 { font-size:26px; margin:14px 16px 10px; letter-spacing:-.4px; }
+  .p4 .chips span { background:#1C1C1E; color:#ddd; } .p4 .chips span.on { background:#fff; color:#000; }
+  .p4 .row { margin:0 12px 8px; background:#1C1C1E; border-radius:22px; padding:8px; display:flex; align-items:center; gap:10px; }
+  .p4 .av { width:48px; height:48px; border-radius:50%; background:#fff; padding:5px; flex-shrink:0; }
+  .p4 .nm { font-size:14px; font-weight:500; line-height:1.2; } .p4 .sub { font-size:12px; color:#8E8E93; }
+  .p4 .val { margin-left:auto; min-width:48px; height:30px; border-radius:999px; background:#2C2C2E; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:600; padding:0 10px; }
+  .p4 .val.low { background:#3A1E10; color:#FF8A4C; }
+  .p4 .fade { background:linear-gradient(transparent, #000 70%); }
+  .p4 .fab { background:#fff; color:#000; }
+
+  /* 5. Tableau de bord */
+  .p5 .top { display:flex; justify-content:space-between; padding:0 16px; }
+  .p5 .hello { margin:14px 16px 2px; color:var(--muted); font-size:14px; }
+  .p5 h3 { font-size:26px; margin:0 16px 14px; letter-spacing:-.4px; }
+  .p5 .hero { margin:0 12px 16px; background:#1C1C1E; color:#fff; border-radius:26px; padding:16px; }
+  .p5 .hero .big { font-size:34px; font-weight:700; line-height:1; } .p5 .hero .lb { font-size:13px; color:#BDBDBD; margin-top:4px; }
+  .p5 .stack { display:flex; margin-top:14px; } .p5 .stack div { width:40px; height:40px; border-radius:50%; background:#fff; padding:4px; margin-right:-8px; border:2px solid #1C1C1E; }
+  .p5 .hero .btn { float:right; margin-top:-38px; background:#fff; color:#000; border-radius:999px; padding:8px 13px; font-size:13px; font-weight:600; }
+  .p5 .h4 { display:flex; justify-content:space-between; margin:0 16px 8px; font-size:16px; font-weight:600; } .p5 .h4 small { color:var(--muted); font-weight:500; font-size:13px; }
+  .p5 .carousel { display:flex; gap:10px; padding:0 12px 16px; overflow:hidden; }
+  .p5 .mini { flex:0 0 112px; background:#F5F5F5; border-radius:20px; padding:9px; }
+  .p5 .mini .img { background:#fff; border-radius:14px; height:78px; padding:8px; }
+  .p5 .mini .nm { font-size:12px; font-weight:600; margin-top:6px; height:29px; overflow:hidden; line-height:1.2; }
+  .p5 .mini .pc { font-size:12px; color:var(--warn); font-weight:600; }
+  .p5 .row { margin:0 12px 8px; background:#F5F5F5; border-radius:20px; padding:7px; display:flex; align-items:center; gap:10px; }
+  .p5 .av { width:42px; height:42px; border-radius:50%; background:#fff; padding:4px; flex-shrink:0; }
+  .p5 .nm { font-size:13px; font-weight:500; } .p5 .sub { font-size:11px; color:var(--muted); }
+  .p5 .val { margin-left:auto; font-size:13px; font-weight:600; padding-right:8px; }
+
+  /* Fiches produit */
+  .sheet .scr { padding-top:40px; }
+  .sheet .top { display:flex; justify-content:space-between; padding:0 16px; }
+  .sheet .hero-img { height:220px; margin:10px 16px; background:#F5F5F5; border-radius:28px; padding:18px; }
+  .sheet .t { font-size:22px; font-weight:600; margin:6px 18px 2px; line-height:1.15; letter-spacing:-.3px; }
+  .sheet .s { color:var(--muted); font-size:13px; margin:0 18px 14px; }
+  .sheet .levels { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin:0 14px 14px; }
+  .sheet .levels span { background:#F2F2F2; border-radius:14px; padding:10px 0; text-align:center; font-size:12px; font-weight:600; }
+  .sheet .levels span.on { background:#1C1C1E; color:#fff; }
+  .sheet .info { margin:0 14px; background:#F5F5F5; border-radius:18px; }
+  .sheet .info div { display:flex; justify-content:space-between; padding:11px 14px; font-size:13px; } .sheet .info div + div { border-top:1px solid #E6E6E6; }
+  .sheet .info b { font-weight:500; color:var(--muted); }
+  .cta { position:absolute; bottom:20px; left:14px; right:14px; background:#1C1C1E; color:#fff; border-radius:999px; padding:15px; text-align:center; font-weight:600; font-size:15px; }
+  .sheet.dark .scr { background:#000; color:#fff; } .sheet.dark .hero-img { background:#fff; } .sheet.dark .levels span { background:#1C1C1E; } .sheet.dark .levels span.on { background:#FF8A4C; color:#000; }
+  .sheet.dark .info { background:#1C1C1E; } .sheet.dark .info div + div { border-color:#2C2C2E; } .sheet.dark .cta { background:#fff; color:#000; } .sheet.dark .ib { background:#1C1C1E; color:#fff; }
+  .slider { margin:0 18px 16px; }
+  .slider .track { height:34px; border-radius:999px; background:#F2F2F2; position:relative; overflow:hidden; }
+  .slider .track i { position:absolute; inset:0 75% 0 0; background:var(--warn); border-radius:999px; }
+  .slider .lbl { display:flex; justify-content:space-between; font-size:11px; color:var(--muted); margin-top:5px; }
+</style>
+</head>
+<body>
+<header class="page">
+  <h1>Propositions de design</h1>
+  <p>Cinq pistes pour l'écran d'accueil, toutes basées sur l'appli actuelle et tes vrais produits. Fais défiler chaque ligne de côté pour voir les autres écrans. Dis-moi le numéro qui te plaît, ou mélange (par exemple « la 3 avec le bandeau de la 1 »).</p>
+</header>
+<div class="wrap" id="wrap"></div>
+
+<script>
+const H = (f) => `images/horace/${f}.png`, O = (f) => `images/produits/${f}.png`;
+const P = [
+  { n:'Dentifrice Colgate Total Blancheur', s:'Salle de bain', img:O('colgate-total-blancheur'), l:1 },
+  { n:'Shampoing cheveux normaux à gras', s:'Horace', img:H('shampoing-normaux-gras'), l:1 },
+  { n:'Lames de rasoir', s:'Rasage', img:null, l:0 },
+  { n:'Gel douche Ushuaïa lait de coco', s:'Salle de bain', img:O('ushuaia-lait-de-coco'), l:2 },
+  { n:'Sérum bonne mine (vitamine C)', s:'Horace', img:H('serum-vitamine-c'), l:3 },
+  { n:'Lotion tonique', s:'Horace', img:H('lotion-tonique'), l:3 },
+  { n:'Crème hydratante SPF 30', s:'Horace', img:H('hydratant-spf30'), l:2 },
+  { n:'Après-shampoing cheveux normaux à gras', s:'Horace', img:H('apres-shampoing-normaux-gras'), l:3 },
+  { n:'Nettoyant visage purifiant', s:'Horace', img:H('nettoyant-visage'), l:3 }
+];
+const PCT = ['0%','25%','50%','100%'], W = [4,25,50,100];
+const razor = `<svg viewBox="0 0 24 24" fill="none" stroke="#2F6B6B" stroke-width="1.6" stroke-linecap="round" style="width:100%;height:100%;padding:9px"><rect x="5" y="3" width="14" height="5" rx="1.5"/><path d="M12 8v13"/></svg>`;
+const img = (p) => p.img ? `<img class="ph" src="${p.img}" alt="">` : razor;
+const low = (p) => p.l <= 1;
+const ic = {
+  cart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 4h2l2.4 11h10.2L20 7H6.2"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  scan:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3M9 9v6M12 9v6M15 9v6"/></svg>',
+  dots:'<svg viewBox="0 0 24 24" fill="currentColor"><circle cx="6" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="18" cy="12" r="1.6"/></svg>',
+  back:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M15 5l-7 7 7 7"/></svg>',
+  plus:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>',
+  edit:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>'
+};
+const b = (k) => `<span class="ib">${ic[k]}</span>`;
+const ring = (p) => { const c = 2*Math.PI*14, v = W[p.l]/100, col = low(p) ? '#C2410C' : '#1C1C1E';
+  return `<svg class="ring" viewBox="0 0 34 34"><circle cx="17" cy="17" r="14" fill="none" stroke="#ECECEC" stroke-width="3.5"/><circle cx="17" cy="17" r="14" fill="none" stroke="${col}" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="${c*v} ${c}" transform="rotate(-90 17 17)"/></svg>`; };
+const seg = (p) => `<div class="seg${low(p)?' low':''}">${[1,2,3].map(i=>`<i class="${p.l>=i?'f':''}"></i>`).join('')}${p.l===0?'':''}</div>`;
+const phone = (cls, inner, cap) => `<div class="col"><div class="phone ${cls}"><div class="notch"></div><div class="scr">${inner}</div></div><div class="cap">${cap}</div></div>`;
+const nLow = P.filter(low).length;
+
+const props = [
+ { t:'Épuré', d:"L'appli actuelle, affinée : un bandeau en haut résume ce qu'il faut racheter, et une petite barre sous chaque nom montre le niveau d'un coup d'œil.",
+   s:[ phone('p1', `<div class="top">${b('cart')}<span style="display:flex;gap:6px">${b('clock')}${b('scan')}${b('dots')}</span></div>
+       <h3>Mon stock</h3>
+       <div class="banner"><div><b>${nLow} produits à racheter</b><small>Dentifrice, shampoing, lames…</small></div><span class="go">Voir</span></div>
+       <div class="chips"><span class="on">Tout</span><span>Horace</span><span>Rasage</span><span>Salle de bain</span></div>
+       ${P.slice(0,6).map(p=>`<div class="row"><div class="av">${img(p)}</div><div><div class="nm">${p.n}</div><div class="sub">${p.s}</div><div class="bar${low(p)?' low':''}"><i style="width:${W[p.l]}%"></i></div></div><div class="val${low(p)?' low':''}">${PCT[p.l]}</div></div>`).join('')}
+       <div class="fade"></div><div class="fab">+</div>`, 'Accueil'),
+       phone('sheet', `<div class="top">${b('back')}${b('edit')}</div><div class="hero-img"><img class="ph" src="${P[1].img}"></div>
+       <div class="t">${P[1].n}</div><div class="s">Horace · Cheveux</div>
+       <div class="levels"><span>Vide</span><span class="on">Bas</span><span>Moitié</span><span>Plein</span></div>
+       <div class="info"><div><b>Où acheter</b>Horace</div><div><b>Prix</b>14 €</div><div><b>Dernier achat</b>2 nov.</div></div>
+       <div class="cta">Ajouter à la liste</div>`, 'Fiche produit') ] },
+
+ { t:'Grille photos', d:"Les photos passent au premier plan : deux produits par ligne, comme une étagère. Une étiquette orange signale ce qui est presque vide.",
+   s:[ phone('p2', `<div class="top">${b('cart')}<span style="display:flex;gap:6px">${b('scan')}${b('dots')}</span></div>
+       <h3>Mon stock</h3><div class="count">${P.length} produits · ${nLow} à racheter</div>
+       <div class="chips"><span class="on">Tout</span><span>Horace</span><span>Rasage</span><span>Salle de bain</span></div>
+       <div class="grid">${P.slice(0,6).map(p=>`<div class="card">${low(p)?'<span class="tag">À racheter</span>':''}<div class="img">${img(p)}</div><div class="nm">${p.n}</div>${seg(p)}</div>`).join('')}</div>
+       <div class="fade"></div><div class="fab">+</div>`, 'Accueil'),
+       phone('sheet', `<div class="top">${b('back')}${b('edit')}</div><div class="hero-img" style="height:250px"><img class="ph" src="${P[0].img}"></div>
+       <div class="t">${P[0].n}</div><div class="s">Salle de bain · Dents</div>
+       <div class="slider"><div class="track"><i></i></div><div class="lbl"><span>Vide</span><span>Bas</span><span>Moitié</span><span>Plein</span></div></div>
+       <div class="info"><div><b>Où acheter</b>Carrefour</div><div><b>Prix</b>3,20 €</div></div>
+       <div class="cta">J'en ai racheté</div>`, 'Fiche : niveau en curseur') ] },
+
+ { t:'Liste groupée (style Réglages iPhone)', d:"Le plus « Apple » : fond gris clair, produits rangés par stock dans des blocs blancs, une jauge ronde à droite et une barre de recherche.",
+   s:[ phone('p3', `<div class="top">${b('scan')}${b('cart')}${b('dots')}</div>
+       <h3>Mon stock</h3><div class="search">Rechercher un produit</div>
+       ${['Salle de bain','Horace','Rasage'].map(st=>`<div class="sec"><span>${st}</span><span>${P.filter(p=>p.s===st).length}</span></div><div class="group">${P.filter(p=>p.s===st).slice(0,4).map(p=>`<div class="it"><div class="av">${img(p)}</div><div><div class="nm">${p.n}</div><div class="sub">${low(p)?'<span style="color:#C2410C">À racheter</span>':PCT[p.l]}</div></div>${ring(p)}</div>`).join('')}</div>`).join('')}
+       <div class="fade" style="background:linear-gradient(transparent,#F2F2F7 70%)"></div><div class="fab">+</div>`, 'Accueil'),
+       phone('p3', `<div class="top">${b('dots')}</div><h3>À racheter</h3>
+       <div class="sec"><span>${nLow} produits</span><span>≈ 17 €</span></div>
+       <div class="group">${P.filter(low).map(p=>`<div class="it"><span style="width:20px;height:20px;border-radius:50%;border:2px solid #C7C7CC;flex-shrink:0"></span><div class="av">${img(p)}</div><div><div class="nm">${p.n}</div><div class="sub">${p.s}</div></div></div>`).join('')}</div>
+       <div class="sec"><span>Déjà acheté</span><span></span></div>
+       <div class="group"><div class="it" style="opacity:.45"><span style="width:20px;height:20px;border-radius:50%;background:#2F6B4A;flex-shrink:0"></span><div class="av"><img class="ph" src="${H('gommage-doux')}"></div><div><div class="nm" style="text-decoration:line-through">Gommage visage doux</div></div></div></div>
+       <div class="cta">Partager la liste</div>`, 'Liste à racheter') ] },
+
+ { t:'Sombre', d:"Même structure que l'actuelle mais en mode nuit : fond noir, cartes gris foncé, les photos ressortent dans leurs ronds blancs. Peut suivre automatiquement le réglage de l'iPhone.",
+   s:[ phone('p4', `<div class="top">${b('cart')}<span style="display:flex;gap:6px">${b('clock')}${b('scan')}${b('dots')}</span></div>
+       <h3>Mon stock</h3>
+       <div class="chips"><span class="on">Tout</span><span>Horace</span><span>Rasage</span><span>Salle de bain</span></div>
+       ${P.slice(0,7).map(p=>`<div class="row"><div class="av">${img(p)}</div><div><div class="nm">${p.n}</div><div class="sub">${p.s}</div></div><div class="val${low(p)?' low':''}">${PCT[p.l]}</div></div>`).join('')}
+       <div class="fade"></div><div class="fab">+</div>`, 'Accueil'),
+       phone('sheet dark', `<div class="top">${b('back')}${b('edit')}</div><div class="hero-img"><img class="ph" src="${P[3].img}"></div>
+       <div class="t">${P[3].n}</div><div class="s" style="color:#8E8E93">Salle de bain · Douche</div>
+       <div class="levels"><span>Vide</span><span>Bas</span><span class="on">Moitié</span><span>Plein</span></div>
+       <div class="info"><div><b>Où acheter</b>Monoprix</div><div><b>Prix</b>2,90 €</div></div>
+       <div class="cta">Ajouter à la liste</div>`, 'Fiche produit') ] },
+
+ { t:'Tableau de bord', d:"L'accueil commence par l'essentiel : une grande carte « à racheter », puis les produits bientôt vides en photos, et enfin tout le reste.",
+   s:[ phone('p5', `<div class="top">${b('scan')}<span style="display:flex;gap:6px">${b('clock')}${b('dots')}</span></div>
+       <div class="hello">Bonsoir</div><h3>Mon stock</h3>
+       <div class="hero"><div class="big">${nLow}</div><div class="lb">produits à racheter</div><span class="btn">Ma liste</span>
+       <div class="stack">${P.filter(low).map(p=>`<div>${img(p)}</div>`).join('')}</div></div>
+       <div class="h4">Bientôt vides <small>Tout voir</small></div>
+       <div class="carousel">${P.filter(p=>p.l<=2).map(p=>`<div class="mini"><div class="img">${img(p)}</div><div class="nm">${p.n}</div><div class="pc" style="${p.l===2?'color:#6B6B6B':''}">${PCT[p.l]}</div></div>`).join('')}</div>
+       <div class="h4">Tous mes produits <small>${P.length}</small></div>
+       ${P.slice(4,7).map(p=>`<div class="row"><div class="av">${img(p)}</div><div><div class="nm">${p.n}</div><div class="sub">${p.s}</div></div><div class="val">${PCT[p.l]}</div></div>`).join('')}
+       <div class="fade"></div><div class="fab">+</div>`, 'Accueil') ] }
+];
+document.getElementById('wrap').innerHTML = props.map((p,i)=>`<section class="prop"><h2><span>${i+1}</span>${p.t}</h2><p>${p.d}</p><div class="phones">${p.s.join('')}</div></section>`).join('');
+</script>
+</body>
+</html>
