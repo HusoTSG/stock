@@ -10,6 +10,7 @@
 
   // ---------- Icônes ----------
   const I = {
+    chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>',
     clock: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>',
     scan: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8V5a1 1 0 011-1h3M16 4h3a1 1 0 011 1v3M20 16v3a1 1 0 01-1 1h-3M8 20H5a1 1 0 01-1-1v-3M8 9v6M12 9v6M16 9v6"/></svg>',
     more: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="6" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="18" cy="12" r="1.7"/></svg>',
@@ -29,7 +30,7 @@
   };
 
   // ---------- Données ----------
-  const APP_VERSION = 8;
+  const APP_VERSION = 9;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   // Catalogue Horace : photos officielles (fond blanc) et lien vers la page du produit.
@@ -126,7 +127,7 @@
     const add = horaceProducts(st.id).filter((p) => !have.has(p.name.toLowerCase()));
     db.products = db.products.concat(add);
     save();
-    ui.filter = st.id;
+    setOpen(st.id, true);
     ui.view = 'stock';
     ui.sheets = [];
     render();
@@ -197,6 +198,7 @@
 
   // ---------- État de l'interface ----------
   const ui = {
+    q: '',             // recherche
     view: 'stock',      // 'stock' | 'commande'
     filter: 'all',      // id de stock ou 'all'
     sheets: []          // pile de panneaux : {type, id}
@@ -359,6 +361,18 @@
     a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
+  // Recherche : met à jour la liste sans fermer le clavier.
+  document.addEventListener('input', (e) => {
+    if (e.target.id !== 'search') return;
+    ui.q = e.target.value;
+    const tmp = document.createElement('div');
+    tmp.innerHTML = viewStock();
+    const oldAlert = $('#app .alert'), newAlert = $('.alert', tmp);
+    if (oldAlert) oldAlert.remove();
+    if (newAlert) $('#app .search').after(newAlert);
+    $('#app .boxes').replaceWith($('.boxes', tmp));
+  });
+
   $('#import-input').addEventListener('change', async (e) => {
     const f = e.target.files && e.target.files[0];
     if (!f) return;
@@ -400,30 +414,76 @@
     </section>`;
   }
 
-  function viewStock() {
-    const list = db.products
-      .filter((p) => ui.filter === 'all' || p.stockId === ui.filter)
-      .sort((a, b) => a.level - b.level || a.name.localeCompare(b.name, 'fr'));
-    const n = toOrder().length;
-    const chips = [`<button class="chip${ui.filter === 'all' ? ' on' : ''}" data-action="filter" data-id="all">Tout</button>`]
-      .concat(db.stocks.map((s) => `<button class="chip${ui.filter === s.id ? ' on' : ''}" data-action="filter" data-id="${s.id}">${esc(s.name)}</button>`))
-      .concat(['<button class="chip add" data-action="new-stock" aria-label="Nouveau stock">+</button>']);
+  // Blocs par stock qui s'ouvrent / se ferment (mémorisé sur le téléphone).
+  const OPEN_KEY = 'stock-ui-open';
+  let openStocks = new Set((() => { try { return JSON.parse(localStorage.getItem(OPEN_KEY)) || []; } catch (e) { return []; } })());
+  function setOpen(id, on) {
+    if (on) openStocks.add(id); else openStocks.delete(id);
+    try { localStorage.setItem(OPEN_KEY, JSON.stringify([...openStocks])); } catch (e) {}
+  }
 
-    return `<section class="screen">
+  function ring(p) {
+    const c = 2 * Math.PI * 13, v = [0.04, 0.25, 0.5, 1][p.level];
+    return `<svg class="ring${isLow(p) ? ' low' : p.level === 3 ? ' full' : ''}" viewBox="0 0 32 32" aria-label="${LEVEL_PCT[p.level]}"><circle cx="16" cy="16" r="13" class="bg"/><circle cx="16" cy="16" r="13" class="fg" stroke-dasharray="${(c * v).toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 16 16)"/></svg>`;
+  }
+
+  function itemRow(p, showStock) {
+    const low = isLow(p);
+    const sub = low ? `<span class="warn">${p.level === 0 ? 'Vide' : 'Bientôt vide'} · à racheter</span>` : esc([showStock ? stockName(p.stockId) : '', p.cat, LEVEL_PCT[p.level]].filter(Boolean).join(' · '));
+    return `<button class="it" data-action="open" data-id="${p.id}">
+      ${avatar(p)}
+      <span class="text"><span class="name">${esc(p.name)}</span><span class="meta">${sub}</span></span>
+      ${ring(p)}
+    </button>`;
+  }
+
+  function viewStock() {
+    const n = toOrder().length;
+    const q = (ui.q || '').trim().toLowerCase();
+    const sortP = (a, b) => a.level - b.level || a.name.localeCompare(b.name, 'fr');
+    let body;
+    if (q) {
+      const found = db.products.filter((p) => (p.name + ' ' + (p.cat || '')).toLowerCase().includes(q)).sort(sortP);
+      body = found.length
+        ? `<div class="group">${found.map((p) => itemRow(p, true)).join('')}</div>`
+        : `<div class="empty"><strong>Aucun résultat</strong><span>Aucun produit ne contient « ${esc(ui.q)} ».</span></div>`;
+    } else {
+      const groups = db.stocks.map((s) => ({ s, items: db.products.filter((p) => p.stockId === s.id) }));
+      const orphans = db.products.filter((p) => !db.stocks.some((s) => s.id === p.stockId));
+      if (orphans.length) groups.push({ s: { id: '_none', name: 'Sans stock' }, items: orphans });
+      body = groups.map(({ s, items }) => {
+        const open = openStocks.has(s.id);
+        const lowN = items.filter(isLow).length;
+        const thumbs = items.filter((p) => p.photo).slice(0, 4);
+        const summary = `${items.length} produit${items.length > 1 ? 's' : ''}${lowN ? ` · <span class="warn">${lowN} à racheter</span>` : ''}`;
+        return `<div class="box${open ? ' open' : ''}">
+          <button class="box-head" data-action="toggle-stock" data-id="${s.id}" aria-expanded="${open}">
+            <span class="text"><span class="box-name">${esc(s.name)}</span><span class="meta">${summary}</span></span>
+            ${!open && thumbs.length ? `<span class="thumbs">${thumbs.map((p) => `<img src="${esc(p.photo)}" alt="" onerror="this.remove()">`).join('')}</span>` : ''}
+            <span class="chev">${I.chev}</span>
+          </button>
+          ${open ? `<div class="box-body">${items.sort(sortP).map((p) => itemRow(p, false)).join('')}
+            ${s.id !== '_none' ? `<button class="it add-here" data-action="add-in" data-id="${s.id}"><span class="plus">${I.plus}</span><span class="text"><span class="name">Ajouter un produit</span></span></button>` : ''}</div>` : ''}
+        </div>`;
+      }).join('') + `<button class="new-stock" data-action="new-stock">${I.plus}Nouveau stock</button>`;
+    }
+
+    return `<section class="screen grouped">
       <div class="topbar">
-        <button class="icon-btn badge-dot" data-action="go-commande" aria-label="À commander"${n ? ` data-count="${n}"` : ''}>${I.cart}</button>
-        <div class="group">
+        <span></span>
+        <div class="group-btns">
           <button class="icon-btn" data-action="history" aria-label="Historique">${I.clock}</button>
           <button class="icon-btn" data-action="scan" aria-label="Scanner un code-barres">${I.scan}</button>
+          <button class="icon-btn badge-dot" data-action="go-commande" aria-label="À commander"${n ? ` data-count="${n}"` : ''}>${I.cart}</button>
           <button class="icon-btn" data-action="menu" aria-label="Plus d'options">${I.more}</button>
         </div>
       </div>
-      <div class="title-block"><h1>Mon stock</h1></div>
-      <div class="chips">${chips.join('')}</div>
-      ${list.length ? `<div class="list">${list.map(rowProduct).join('')}</div>` : `
-        <div class="empty"><strong>Aucun produit ici</strong><span>Appuie sur + pour ajouter ton premier produit.</span></div>`}
+      <div class="title-block"><h1 class="big">Mon stock</h1></div>
+      <div class="search"><input id="search" type="search" placeholder="Rechercher un produit" value="${esc(ui.q || '')}" autocomplete="off" enterkeyhint="search"></div>
+      ${n && !q ? `<button class="alert" data-action="go-commande"><span><b>${n} produit${n > 1 ? 's' : ''} à racheter</b><small>${esc(toOrder().slice(0, 3).map((p) => p.name).join(', '))}</small></span><span class="go">Voir</span></button>` : ''}
+      <div class="boxes">${body}</div>
     </section>
-    <div class="bottom"><button class="fab" data-action="add" aria-label="Ajouter un produit">${I.plus}</button></div>`;
+    <div class="bottom grouped"><button class="fab" data-action="add" aria-label="Ajouter un produit">${I.plus}</button></div>`;
   }
 
   function viewCommande() {
@@ -433,36 +493,38 @@
       .sort((a, b) => b.boughtAt - a.boughtAt)
       .slice(0, 6);
     const sub = items.length
-      ? `${items.length} produit${items.length > 1 ? 's' : ''} · touche le rond quand c'est acheté`
+      ? `${items.length} produit${items.length > 1 ? 's' : ''} · coche quand c'est acheté`
       : 'Rien à racheter pour le moment';
 
-    const rows = items.map((p) => `<div class="row">
-      <button class="row-open" data-action="open" data-id="${p.id}" style="all:unset;display:flex;align-items:center;gap:14px;flex:1;min-width:0;cursor:pointer">
-        ${avatar(p)}
-        <span class="text"><span class="name">${esc(p.name)}</span><span class="meta">${esc([stockName(p.stockId), p.where].filter(Boolean).join(' · '))}</span></span>
-      </button>
+    const rows = items.map((p) => `<div class="it">
       <button class="check" data-action="bought" data-id="${p.id}" aria-label="Marquer ${esc(p.name)} comme acheté"></button>
+      <button class="it-open" data-action="open" data-id="${p.id}">
+        ${avatar(p)}
+        <span class="text"><span class="name">${esc(p.name)}</span><span class="meta">${esc([...new Set([stockName(p.stockId), p.where, p.price ? p.price + ' €' : ''])].filter(Boolean).join(' · '))}</span></span>
+      </button>
     </div>`).join('');
 
-    const recentRows = recent.map((p) => `<div class="row done">
-      <button data-action="open" data-id="${p.id}" style="all:unset;display:flex;align-items:center;gap:14px;flex:1;min-width:0;cursor:pointer">
+    const recentRows = recent.map((p) => `<div class="it done">
+      <button class="check done" data-action="unbought" data-id="${p.id}" aria-label="Annuler l'achat de ${esc(p.name)}">${I.check}</button>
+      <button class="it-open" data-action="open" data-id="${p.id}">
         ${avatar(p)}
         <span class="text"><span class="name">${esc(p.name)}</span><span class="meta">Acheté le ${fmtDate(p.boughtAt)}</span></span>
       </button>
-      <button class="check done" data-action="unbought" data-id="${p.id}" aria-label="Annuler l'achat de ${esc(p.name)}">${I.check}</button>
     </div>`).join('');
 
-    return `<section class="screen">
+    return `<section class="screen grouped">
       <div class="topbar">
         <button class="icon-btn" data-action="go-stock" aria-label="Retour au stock">${I.back}</button>
         <button class="icon-btn" data-action="share" aria-label="Partager la liste">${I.share}</button>
       </div>
-      <div class="title-block"><h1>À commander</h1><span class="subtitle">${sub}</span></div>
-      ${items.length ? `<div class="list">${rows}</div>` : `
+      <div class="title-block"><h1 class="big">À racheter</h1><span class="subtitle">${sub}</span></div>
+      <div class="boxes">
+      ${items.length ? `<div class="group">${rows}</div>` : `
         <div class="empty"><strong>Tout est en stock 👌</strong><span>Quand un produit passe à « Bas » ou « Vide », il arrive ici tout seul.</span></div>`}
-      ${recent.length ? `<div class="section-label">Acheté récemment</div><div class="list">${recentRows}</div>` : ''}
+      ${recent.length ? `<div class="sec-label">Acheté récemment</div><div class="group">${recentRows}</div>` : ''}
+      </div>
     </section>
-    <div class="bottom"><button class="cta" data-action="share"${items.length ? '' : ' disabled'}>${I.share}Envoyer la liste</button></div>`;
+    <div class="bottom grouped"><button class="cta" data-action="share"${items.length ? '' : ' disabled'}>${I.share}Envoyer la liste</button></div>`;
   }
 
   // ---------- Panneaux ----------
@@ -587,8 +649,14 @@
   // ---------- Rendu ----------
   function render() {
     const app = $('#app');
-    if (!db.products.length && !db.stocks.length && !ui.sheets.length) { app.innerHTML = viewWelcome(); return; }
+    const welcome = !db.products.length && !db.stocks.length && !ui.sheets.length;
+    document.body.classList.toggle('gray', !welcome);
+    const tc = document.querySelector('meta[name=theme-color]');
+    if (tc) tc.content = welcome ? '#FFFFFF' : '#F2F2F7';
+    if (welcome) { app.innerHTML = viewWelcome(); return; }
+    const focused = document.activeElement && document.activeElement.id === 'search';
     app.innerHTML = ui.view === 'stock' ? viewStock() : viewCommande();
+    if (focused && $('#search')) $('#search').focus();
     const root = $('#sheet-root');
     const top = ui.sheets[ui.sheets.length - 1];
     const prevScroll = root.firstElementChild ? root.firstElementChild.scrollTop : 0;
@@ -651,6 +719,8 @@
 
     switch (a) {
       case 'filter': ui.filter = id; render(); break;
+      case 'toggle-stock': setOpen(id, !openStocks.has(id)); render(); break;
+      case 'add-in': draft = null; ui.filter = id; openSheet('form', null); ui.filter = 'all'; break;
       case 'go-commande': ui.view = 'commande'; render(); window.scrollTo(0, 0); break;
       case 'go-stock': ui.view = 'stock'; render(); window.scrollTo(0, 0); break;
       case 'open': openSheet('product', id); break;
