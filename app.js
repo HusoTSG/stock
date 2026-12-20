@@ -33,7 +33,7 @@
 
   // Catalogue Horace : photos officielles (fond blanc) et lien vers la page du produit.
   // Photos rangées dans le dossier images/horace de l'appli (fond blanc, marchent hors ligne).
-  const HIMG = (f) => `images/horace/${f}.png`;
+  const HIMG = (f) => `images/horace/${f}.png?v=2`;
   const HPAGE = (slug) => `https://horace.com/fr/product/${slug}`;
   const HORACE = [
     ['Shampoing cheveux normaux à gras', 'Cheveux', 'shampoing-normaux-gras', 'shampoing-cheveux-normaux-a-gras'],
@@ -53,9 +53,10 @@
   function fixHoracePhotos(d) {
     let changed = false;
     for (const p of d.products) {
-      if (typeof p.photo !== 'string' || !p.photo.startsWith('https://horace.com')) continue;
+      if (typeof p.photo !== 'string') continue;
+      if (!p.photo.startsWith('https://horace.com') && !p.photo.startsWith('images/horace/')) continue;
       const h = HORACE.find(([name]) => name === p.name);
-      if (h) { p.photo = HIMG(h[2]); changed = true; }
+      if (h && p.photo !== HIMG(h[2])) { p.photo = HIMG(h[2]); changed = true; }
     }
     return changed;
   }
@@ -107,7 +108,7 @@
 
   const empty = () => ({ v: 1, stocks: [], products: [], history: [] });
   let db = loadLocal();
-  fixHoracePhotos(db);
+  if (fixHoracePhotos(db)) save();
 
   // ---------- Stockage ----------
   // Tout est enregistré sur le téléphone (localStorage).

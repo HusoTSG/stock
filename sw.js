@@ -1,5 +1,5 @@
 // Garde l'appli disponible hors ligne. Change VERSION à chaque mise à jour.
-const VERSION = 'stock-v5';
+const VERSION = 'stock-v6';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png',
   'images/horace/shampoing-normaux-gras.png', 'images/horace/apres-shampoing-normaux-gras.png', 'images/horace/nettoyant-visage.png', 'images/horace/lotion-tonique.png', 'images/horace/serum-acide-salicylique.png', 'images/horace/serum-vitamine-c.png', 'images/horace/contour-yeux.png', 'images/horace/hydratant-spf30.png', 'images/horace/hydratant-matifiant.png', 'images/horace/masque-purifiant.png', 'images/horace/gommage-doux.png'];
 
