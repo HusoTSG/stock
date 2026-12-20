@@ -29,6 +29,7 @@
   };
 
   // ---------- Données ----------
+  const APP_VERSION = 8;
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
   // Catalogue Horace : photos officielles (fond blanc) et lien vers la page du produit.
@@ -80,13 +81,34 @@
       d.extras.push(img); changed = true;
       if (p0) continue;
       const old = d.products.find((p) => re.test(p.name.trim().toLowerCase()) && (!p.photo || p.photo.startsWith('images/produits/')));
-      if (old) { old.name = name; old.photo = PIMG(img); if (!old.cat) old.cat = cat; continue; }
       let st = d.stocks.find((s) => s.name.trim().toLowerCase() === stockName.toLowerCase());
       if (!st) { st = { id: uid(), name: stockName }; d.stocks.push(st); }
+      if (old) { old.name = name; old.photo = PIMG(img); old.stockId = st.id; if (!old.cat) old.cat = cat; continue; }
       d.products.push({ id: uid(), name, cat, stockId: st.id, level: 3, inList: false, where: '', link: '', price: '',
         barcode: '', photo: PIMG(img), createdAt: Date.now(), boughtAt: 0 });
     }
     return changed;
+  }
+
+  // Une seule fois : si un stock « Horace » existe, y met les vrais produits Horace avec leur photo.
+  // Le « Shampoing » générique devient le shampoing Horace (en gardant son niveau).
+  function autoHorace(d) {
+    d.extras = d.extras || [];
+    if (d.extras.includes('horace')) return false;
+    const st = d.stocks.find((s) => s.name.trim().toLowerCase() === 'horace');
+    if (!st) return false;
+    d.extras.push('horace');
+    const generic = d.products.find((p) => p.stockId === st.id && !p.photo && p.name.trim().toLowerCase() === 'shampoing');
+    const have = new Set(d.products.filter((p) => p.stockId === st.id).map((p) => p.name.toLowerCase()));
+    for (const np of horaceProducts(st.id)) {
+      if (have.has(np.name.toLowerCase())) continue;
+      if (generic && np.cat === 'Cheveux' && np.name.startsWith('Shampoing')) {
+        Object.assign(generic, { name: np.name, cat: np.cat, photo: np.photo, link: np.link, where: 'Horace' });
+        continue;
+      }
+      d.products.push(np);
+    }
+    return true;
   }
 
   function horaceProducts(stockId) {
@@ -137,7 +159,7 @@
 
   const empty = () => ({ v: 1, stocks: [], products: [], history: [] });
   let db = loadLocal();
-  if (fixHoracePhotos(db) | addExtras(db)) save();
+  if (fixHoracePhotos(db) | addExtras(db) | autoHorace(db)) save();
 
   // ---------- Stockage ----------
   // Tout est enregistré sur le téléphone (localStorage).
@@ -168,6 +190,7 @@
     db.stocks = db.stocks.concat(d.stocks);
     db.products = db.products.concat(d.products);
     addExtras(db);
+    autoHorace(db);
     save();
     render();
   }
@@ -529,6 +552,7 @@
         <button class="info-row" data-action="stocks"><span class="k" style="color:var(--ink);font-weight:500">Gérer mes stocks</span><span class="v">${db.stocks.length}</span></button>
         <button class="info-row" data-action="export"><span class="k" style="color:var(--ink);font-weight:500">Sauvegarder mes données</span><span class="v">Fichier</span></button>
         <button class="info-row" data-action="import"><span class="k" style="color:var(--ink);font-weight:500">Restaurer une sauvegarde</span><span class="v">Fichier</span></button>
+        <button class="info-row" data-action="update"><span class="k" style="color:var(--ink);font-weight:500">Mettre à jour l'appli</span><span class="v">Version ${APP_VERSION}</span></button>
         <button class="info-row danger" data-action="reset"><span class="k">Tout effacer</span></button>
       </div>
       <p class="subtitle" style="padding:18px 22px;line-height:1.45">Tes données restent sur ce téléphone. Pense à faire une sauvegarde de temps en temps.</p>
@@ -707,6 +731,15 @@
       case 'export': exportData(); break;
       case 'examples': loadExamples(); break;
       case 'horace': addHorace(); break;
+      case 'update': (async () => {
+        // Vide le cache de l'appli et recharge la dernière version (les données ne sont pas touchées).
+        toast('Mise à jour…');
+        try {
+          if ('serviceWorker' in navigator) for (const r of await navigator.serviceWorker.getRegistrations()) await r.unregister();
+          if (window.caches) for (const k of await caches.keys()) await caches.delete(k);
+        } catch (e) {}
+        location.replace(location.pathname + '?u=' + Date.now());
+      })(); break;
       case 'import': $('#import-input').value = ''; $('#import-input').click(); break;
       case 'reset': (async () => {
         if (await askConfirm('Tout effacer ?', 'Tes produits, stocks et historique seront supprimés.', 'Tout effacer')) {
